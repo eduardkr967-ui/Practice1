@@ -1,0 +1,98 @@
+{
+  "seed": 42,
+  "rows": 10000,
+  "duration_sec": 90,
+  "hot_keys": [
+    2474,
+    8583,
+    8200,
+    4983,
+    399,
+    6275,
+    2331,
+    3926,
+    1941,
+    2827
+  ],
+  "sessions": [
+    {
+      "id": 0,
+      "role": "writer",
+      "start_sec": 24,
+      "end_sec": 90,
+      "rate": 39,
+      "hot_share": 0.608,
+      "rollback_share": 0.118,
+      "ops": [
+        1,
+        6
+      ],
+      "think_ms": [
+        0,
+        5
+      ],
+      "isolation": "READ COMMITTED"
+    },
+    {
+      "id": 1,
+      "role": "writer",
+      "start_sec": 20,
+      "end_sec": 90,
+      "rate": 51,
+      "hot_share": 0.31,
+      "rollback_share": 0.23,
+      "ops": [
+        1,
+        6
+      ],
+      "think_ms": [
+        0,
+        5
+      ],
+      "isolation": "READ COMMITTED"
+    },
+    {
+      "id": 2,
+      "role": "writer",
+      "start_sec": 11,
+      "end_sec": 90,
+      "rate": 35,
+      "hot_share": 0.028,
+      "rollback_share": 0.466,
+      "ops": [
+        1,
+        6
+      ],
+      "think_ms": [
+        0,
+        5
+      ],
+      "isolation": "READ COMMITTED"
+    },
+    {
+      "id": 3,
+      "role": "writer",
+      "start_sec": 23,
+      "end_sec": 90,
+      "rate": 33,
+      "hot_share": 0.468,
+      "rollback_share": 0.106,
+      "ops": [
+        1,
+        6
+      ],
+      "think_ms": [
+        0,
+        5
+      ],
+      "isolation": "READ COMMITTED"
+    },
+    {
+      "id": 4,
+      "role": "holder",
+      "start_sec": 13,
+      "hold_sec": 56,
+      "isolation": "REPEATABLE READ"
+    }
+  ]
+}
