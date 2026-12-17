@@ -20,6 +20,7 @@ import json
 import db_base as db
 import generator as gen
 from archetypes import ARCHETYPES, Updater
+from graphs import build_graphs
 
 METRIC_FIELDS = [
     "n_live_tup", "n_dead_tup", "n_tup_upd", "n_tup_hot_upd",
@@ -277,5 +278,9 @@ if __name__ == "__main__":
         if key not in ("config", "postgres_settings"):
             print(f"  {key}: {value}")
     print(f"[done] {len(samples)} samples → {out} и {out.with_suffix('.json')}")
+    
+    graphs_dir = out.parent / "graphs" / out.stem
+    graph_paths = build_graphs(samples, summary, plan, graphs_dir)
+    print(f"[graphs] {len(graph_paths)} графиков в {graphs_dir}")
 
     sys.exit(0 if summary["ok"] else 1)
