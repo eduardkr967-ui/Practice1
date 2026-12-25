@@ -20,21 +20,26 @@ class LongReader:
     Открывает снимок и держит транзакцию открытой.
     """
 
-    def __init__(self, spec: dict, rows: int, seed: int, hot_keys: list, stop: threading.Event):
+    def __init__(self, spec: dict, rows: int, seed: int, hot_keys: list, stop: threading.Event, tracer):
         self.start_sec = spec["start_sec"]
         self.duration = spec["hold_sec"]
         self.isolation = spec["isolation"].upper()
         if self.isolation not in ISOLATION_LEVELS:
             raise ValueError(f"Неизвестный уровень изоляции: {self.isolation}")
         self.stop = stop
+        self.tracer = tracer
 
     def run(self):
         with db.get_db() as conn:
             if self.stop.wait(self.start_sec):
                 return
-            conn.execute(f"SET TRANSACTION ISOLATION LEVEL {self.isolation}")
-            conn.execute("SELECT * FROM accounts LIMIT 1").fetchone()
-            self.stop.wait(self.duration)
+            self.tracer.event("holder_start")
+            with self.tracer.transaction(conn):
+                conn.execute(f"SET TRANSACTION ISOLATION LEVEL {self.isolation}")
+                self.tracer.execute(conn, "SELECT * FROM accounts LIMIT 1").fetchone()
+                self.tracer.event("holder_snapshot")
+                self.stop.wait(self.duration)
+            self.tracer.event("holder_end")
 
 
 class Updater:
@@ -42,7 +47,7 @@ class Updater:
     Одна пишущая сессия.
     """
 
-    def __init__(self, spec: dict, rows: int, seed: int, hot_keys: list, stop: threading.Event):
+    def __init__(self, spec: dict, rows: int, seed: int, hot_keys: list, stop: threading.Event, tracer):
         """
         spec: Данные о сценарии
         rows: Число строк в таблице
@@ -62,6 +67,7 @@ class Updater:
         self.rows = rows
         self.hot_keys = hot_keys
         self.stop = stop
+        self.tracer = tracer
 
         # Свой генератор у каждой сессии, что бы порядок работы потоков не влиял на то, какие ключи выберет сессия.
         self.rng = random.Random(f"{seed}-s-{self.id}-i")
@@ -96,7 +102,7 @@ class Updater:
         """
         Выполнение одной транзакции.
         """
-        with conn.transaction(force_rollback=abort):
+        with self.tracer.transaction(conn, abort):
             conn.execute(f"SET TRANSACTION ISOLATION LEVEL {self.isolation}")
 
             for i, key in enumerate(keys):
@@ -105,7 +111,8 @@ class Updater:
                     self.think_transaction += pause
                     self.stop.wait(pause)
 
-                conn.execute(
+                self.tracer.execute(
+                    conn,
                     "UPDATE accounts SET balance = balance + 1 WHERE id = %s",
                     (key,),
                 )

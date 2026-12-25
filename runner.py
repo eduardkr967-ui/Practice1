@@ -20,7 +20,8 @@ import json
 import db_base as db
 import generator as gen
 from archetypes import ARCHETYPES, Updater
-from graphs import build_graphs
+from graph import build_graphs
+from trace import Tracer
 
 METRIC_FIELDS = [
     "n_live_tup", "n_dead_tup", "n_tup_upd", "n_tup_hot_upd",
@@ -90,9 +91,13 @@ if __name__ == "__main__":
     # Создаем spec для каждой из параллельных сессий
     specs = [s for s in plan["sessions"]]
 
+    trace_path = Path(output_path).with_suffix(".trace.jsonl")
+    trace_path.parent.mkdir(parents=True, exist_ok=True)
+    tracer = Tracer(str(trace_path), run_id=Path(output_path).stem)
+
     stop = threading.Event()
     sessions = [
-        ARCHETYPES[spec["role"]](spec, rows, seed, hot_keys, stop)
+        ARCHETYPES[spec["role"]](spec, rows, seed, hot_keys, stop, tracer=tracer.bind(spec["id"]))
         for i, spec in enumerate(specs)
     ]
     writers = [s for s in sessions if isinstance(s, Updater)]
@@ -127,6 +132,8 @@ if __name__ == "__main__":
     ####RUN SCENARIOUS ####
     #######################
 
+    tracer.event("run_start", seed=seed, sessions=len(specs), config=config)
+
     print(f"[run] scenario={scenario} seed={seed} rows={rows} sessions={len(sessions)}")
     print(f"[run] PostgreSQL {settings['server_version']}, "
           f"autovacuum_naptime={settings['autovacuum_naptime']}")
@@ -135,6 +142,7 @@ if __name__ == "__main__":
     start_lsn = service.execute("SELECT pg_current_wal_lsn()").fetchone()[0]
     start_time = time.monotonic()
 
+
     # Несколько потоков
     def worker(session, spec):
         try:
@@ -142,6 +150,7 @@ if __name__ == "__main__":
         except Exception as e:
             errors.append(f"{spec['role']}: {e}")
             stop.set()
+
 
     threads = [
         threading.Thread(target=worker, args=(s, spec), daemon=True)
@@ -165,13 +174,23 @@ if __name__ == "__main__":
                 time_vacuum_ideal = vacuum_schedule.pop(0)
                 dead_before = collect_metrics(service)["n_dead_tup"]
                 time_vacuum_start = time.perf_counter()
+
+                tracer.event("vacuum_start", planned_sec=time_vacuum_ideal, dead_before=dead_before)
                 service.execute("VACUUM (ANALYZE) accounts")
+
+                dead_after = collect_metrics(service)["n_dead_tup"]
+                duration_ms = round((time.perf_counter() - time_vacuum_start) * 1000, 1)
+
+                tracer.event("vacuum_done", planned_sec=time_vacuum_ideal,
+                             dead_before=dead_before, dead_after=dead_after,
+                             duration_ms=duration_ms)
+
                 vacuum_events.append({
                     "time_vacuum_ideal": time_vacuum_ideal,
                     "time_vacuum_real": round(now_time, 2),
                     "dead_before": dead_before,
-                    "dead_after": collect_metrics(service)["n_dead_tup"],
-                    "duration_ms": round((time.perf_counter() - time_vacuum_start) * 1000, 1),
+                    "dead_after": dead_after,
+                    "duration_ms": duration_ms,
                 })
 
             # Сбор метрик
@@ -217,6 +236,8 @@ if __name__ == "__main__":
         stop.set()
         for t in threads:
             t.join(timeout=10)
+        tracer.event("run_end", ok=not errors, errors=errors)
+        tracer.close()
 
     final = samples[-1]
     final_dead = db.exact_dead_tuples(service)
@@ -278,7 +299,7 @@ if __name__ == "__main__":
         if key not in ("config", "postgres_settings"):
             print(f"  {key}: {value}")
     print(f"[done] {len(samples)} samples → {out} и {out.with_suffix('.json')}")
-    
+
     graphs_dir = out.parent / "graphs" / out.stem
     graph_paths = build_graphs(samples, summary, plan, graphs_dir)
     print(f"[graphs] {len(graph_paths)} графиков в {graphs_dir}")
