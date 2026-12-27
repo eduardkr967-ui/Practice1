@@ -7,7 +7,7 @@ hot_key_count: 10              # Размер набора горячих клю
 
 autovacuum:
   mode: manual                 # default | manual | off
-  manual_vacuum_at_sec: [60, 120]
+  manual_vacuum_at_sec: [60, 120, 180]
 
 writers:                       # Те, кто обновляют строки 
   count: 4
@@ -26,5 +26,6 @@ holders:                      # Те, кто открывают снимок (RE
   hold_sec: [10, 60]           # Сколько держиться транзакция
   isolation: REPEATABLE READ
   
-
+history:
+  pause_ms: 1                 # Пауза между разрешениями, мс
 

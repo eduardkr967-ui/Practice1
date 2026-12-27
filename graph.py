@@ -6,27 +6,26 @@ graph.py
 
 Отдельный запуск:
     py -3.15 graph.py
-    py -3.15 graph.py --csv results\main_20261204_181357.csv
-    py -3.15 graph.py --csv results\main_20261204_181357.csv --out results\graphs\my_run
+    py -3.15 graph.py --csv results\main.csv
+    py -3.15 graph.py --csv results\main.csv --out results\graphs\run
     
-    --csv: Путь к csv-таблице с результатами)
+    --csv: Путь к csv-таблице с результатами
     --out: Директория выхода
     --plan: Путь к плану
 
 При отдельном запуске, по умолчанию берётся самый свежий results\*.csv, а json-сводка берется на его основе (по дате).
 
-Графики складываются в
-results\graphs\<YYYY-MM-DD_HH-MM-SS>\:
-    01_transactions.png   — транзакции и конкуренция
-    02_mvcc_vacuum.png    — живые/мёртвые версии и VACUUM
+Графики складываются в results\graphs\<YYYY-MM-DD_HH-MM-SS>\:
+    01_transactions.png   — транзакции и конфликты
+    02_mvcc_vacuum.png    — живые/мертвые версии и VACUUM
     03_disk.png           — размер heap и индексов
     04_updates_hot.png    — обновления и доля HOT
 
 Функции построения:
-    plot_transactions(data, out_path, summary=None)
-    plot_mvcc(data, out_path, summary=None, plan=None)
-    plot_disk(data, out_path, summary=None)
-    plot_updates(data, out_path, summary=None)
+    plot_transactions(data, out_path, summary)
+    plot_mvcc(data, out_path, summary, plan)
+    plot_disk(data, out_path, summary)
+    plot_updates(data, out_path, summary)
 """
 
 import argparse
@@ -119,21 +118,26 @@ def zero_bottom(ax, values, set_int: bool = False):
 
 
 def shade_phases(ax, data: dict, label: bool = False):
-    """Показывает на графике фазу "after_load"."""
+    """Показывает на графике фазы:
+        load - фаза активной нагрузки;
+        delay_load - фаза, когда по истории нагрузка должна уже была быть закончена, но из-за задержек она все ещё продолжеется;
+        after_load - фаза, когда нагрузка действительно закончилась."""
+
     phase = data["phase"]
     t = data["elapsed_sec"]
 
     bounds = [0] + [i for i in range(1, len(phase)) if phase[i] != phase[i - 1]] + [len(t)]
     if not bounds[1:-1]:
         return
+    colors = ["0.90", "0.70"]
 
     for k in range(1, len(bounds) - 1):
         start = bounds[k]
         end = bounds[k + 1] - 1
         ax.axvspan(
             float(t[start]), float(t[end]),
-            color="0.90", zorder=0,
-            label=(str(phase[start]) if label and k == 1 else None),
+            color=colors[k - 1], zorder=0,
+            label=(str(phase[start]) if label else None),
         )
 
     for idx in bounds[1:-1]:

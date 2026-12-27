@@ -2,40 +2,47 @@
   "scenario": "main_scenario",
   "ok": true,
   "errors": [],
-  "attempts": 4337,
-  "committed": 3160,
-  "rolled_back": 1159,
-  "failed": 18,
-  "deadlocks": 18,
-  "actual_tx_per_sec": 48.0,
-  "update_ms_p50": 38.045,
-  "update_ms_p95": 91.728,
-  "update_ms_p99": 1012.723,
-  "hot_update_share": 0.507,
-  "max_dead_estimate": 9186,
+  "attempts": 11120,
+  "committed": 8405,
+  "rolled_back": 2674,
+  "failed": 41,
+  "deadlocks": 41,
+  "actual_tx_per_sec": 83.4,
+  "update_ms_p50": 29.997,
+  "update_ms_p95": 66.466,
+  "update_ms_p99": 979.858,
+  "hot_update_share": 0.714,
+  "max_dead_estimate": 13670,
   "max_lock_waiters_sampled": 4,
-  "load_duration_sec": 90.3,
-  "wal_bytes": 3105096,
-  "dead_exact_after_load": 3195,
-  "wal_bytes_per_committed_row": 982.6,
+  "load_duration_sec": 133.4,
+  "wal_bytes": 5720144,
+  "dead_exact_after_load": 2773,
+  "wal_bytes_per_committed_row": 680.6,
   "dead_exact_final": 0,
-  "table_size_bytes_final": 729088,
+  "table_size_bytes_final": 876544,
   "index_size_bytes_final": 466944,
   "autovacuum_count": 0,
   "manual_vacuum_events": [
     {
       "time_vacuum_ideal": 60.0,
-      "time_vacuum_real": 60.14,
-      "dead_before": 9456,
-      "dead_after": 7034,
-      "duration_ms": 10.1
+      "time_vacuum_real": 60.19,
+      "dead_before": 13517,
+      "dead_after": 10248,
+      "duration_ms": 31.6
     },
     {
       "time_vacuum_ideal": 120.0,
-      "time_vacuum_real": 120.39,
-      "dead_before": 8519,
+      "time_vacuum_real": 120.33,
+      "dead_before": 12203,
+      "dead_after": 4,
+      "duration_ms": 8.2
+    },
+    {
+      "time_vacuum_ideal": 180.0,
+      "time_vacuum_real": 180.54,
+      "dead_before": 2890,
       "dead_after": 0,
-      "duration_ms": 24.4
+      "duration_ms": 26.7
     }
   ],
   "autovacuum_mode": "manual",
@@ -50,7 +57,8 @@
       "mode": "manual",
       "manual_vacuum_at_sec": [
         60,
-        120
+        120,
+        180
       ]
     },
     "writers": {
@@ -92,6 +100,9 @@
         60
       ],
       "isolation": "REPEATABLE READ"
+    },
+    "history": {
+      "pause_ms": 1
     }
   },
   "postgres_settings": {

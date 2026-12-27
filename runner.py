@@ -22,6 +22,7 @@ import generator as gen
 from archetypes import ARCHETYPES, Updater
 from graph import build_graphs
 from trace import Tracer
+from history import build_history, save_history, Gate, drive
 
 METRIC_FIELDS = [
     "n_live_tup", "n_dead_tup", "n_tup_upd", "n_tup_hot_upd",
@@ -91,14 +92,24 @@ if __name__ == "__main__":
     # Создаем spec для каждой из параллельных сессий
     specs = [s for s in plan["sessions"]]
 
+    # Инициализация истории
+    history = build_history(seed, config, hot_keys, plan)
+    save_history(history, f"plans/history_{datetime.now():%Y%m%d_%H%M%S}.json")
+    gate = Gate()
+
+    # Инициализация трассы
     trace_path = Path(output_path).with_suffix(".trace.jsonl")
     trace_path.parent.mkdir(parents=True, exist_ok=True)
     tracer = Tracer(str(trace_path), run_id=Path(output_path).stem)
 
     stop = threading.Event()
     sessions = [
-        ARCHETYPES[spec["role"]](spec, rows, seed, hot_keys, stop, tracer=tracer.bind(spec["id"]))
-        for i, spec in enumerate(specs)
+        ARCHETYPES[spec["role"]](spec, rows, seed, hot_keys, stop,
+                                 tracer=tracer.bind(spec["id"]),
+                                 history=history["transactions"].get(str(spec["id"])),
+                                 gate=gate,
+                                 )
+        for spec in specs
     ]
     writers = [s for s in sessions if isinstance(s, Updater)]
 
@@ -142,6 +153,7 @@ if __name__ == "__main__":
     start_lsn = service.execute("SELECT pg_current_wal_lsn()").fetchone()[0]
     start_time = time.monotonic()
 
+    planned_end = max((st["t_ms"] for st in history["steps"]), default=0) / 1000
 
     # Несколько потоков
     def worker(session, spec):
@@ -151,18 +163,26 @@ if __name__ == "__main__":
             errors.append(f"{spec['role']}: {e}")
             stop.set()
 
-
     threads = [
         threading.Thread(target=worker, args=(s, spec), daemon=True)
         for s, spec in zip(sessions, specs)
     ]
     writer_threads = [t for t, s in zip(threads, sessions) if isinstance(s, Updater)]
+
+    # Поток-коодринатор, выдающий разрешения на продолжения
+    coord = threading.Thread(
+        target=drive,
+        args=(gate, history["steps"], start_time,
+              config["history"]["pause_ms"], tracer),
+        daemon=True,
+    )
+    threads.append(coord)
     for t in threads:
         t.start()
 
     samples = []
     vacuum_events = []
-    load = None  # итоги на момент окончания записи
+    load = None  # Итоги на момент окончания записи
     end_time = None  # Время завершения всех сессий
     try:
         while True:
@@ -196,7 +216,12 @@ if __name__ == "__main__":
             # Сбор метрик
             m = collect_metrics(service)
             m["elapsed_sec"] = round(now_time, 2)
-            m["phase"] = "load" if writing else "after_load"
+
+            if writing:
+                m["phase"] = "delay_load" if now_time >= planned_end else "load"
+            else:
+                m["phase"] = "after_load"
+
             m["committed"] = sum(w.committed for w in writers)
             m["rolled_back"] = sum(w.rolled_back for w in writers)
             m["failed"] = sum(w.failed for w in writers)
