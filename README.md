@@ -19,7 +19,7 @@ docker compose up -d
 ├── generator.py         # Генерация плана эксперимента по seed и YAML-конфигу
 ├── archetypes.py        # Сессии: LongReader (держатель снимка), Updater (писатель)
 ├── runner.py            # Исполнение плана, сбор метрик, ручной VACUUM, запись результатов
-├── history.py           # Создает историю, по которым идут писатели (Updater).
+├── history.py           # Создает историю, по которой идут писатели (Updater).
 ├── trace.py             # Отвечает за создание трассы SQL-запросов
 ├── graph.py             # После сбора метрик создаем по ним графики, сохраняемые в results/graphs
 ├── scenarios/
